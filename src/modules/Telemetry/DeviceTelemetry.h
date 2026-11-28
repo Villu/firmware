@@ -1,6 +1,7 @@
 #pragma once
 #include "../mesh/generated/meshtastic/telemetry.pb.h"
 #include "BaseTelemetryModule.h"
+#include "MeshService.h"
 #include "NodeDB.h"
 #include "ProtobufModule.h"
 #include <OLEDDisplay.h>
@@ -40,6 +41,10 @@ class DeviceTelemetryModule : private concurrency::OSThread,
     meshtastic_Telemetry getLocalStatsTelemetry();
 
     void sendLocalStatsToPhone();
+#if SCREEN_HAS_OWN_QUEUE
+    /// Our device metrics for the screen only, for when no phone empties the phone queue
+    void sendTelemetryToScreen();
+#endif
     uint32_t sendToPhoneIntervalMs = SECONDS_IN_MINUTE * 1000;           // Send to phone every minute
     uint32_t sendStatsToPhoneIntervalMs = 15 * SECONDS_IN_MINUTE * 1000; // Send stats to phone every 15 minutes
     uint32_t lastSentStatsToPhone = 0;

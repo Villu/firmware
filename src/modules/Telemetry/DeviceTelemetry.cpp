@@ -44,6 +44,12 @@ int32_t DeviceTelemetryModule::runOnce()
             lastSentStatsToPhone = Time::skipZero(Time::getMillis());
         }
     }
+#if SCREEN_HAS_OWN_QUEUE
+    else {
+        // No phone empties its queue, but the screen still shows our battery from these.
+        sendTelemetryToScreen();
+    }
+#endif
     return sendToPhoneIntervalMs;
 }
 
@@ -212,3 +218,19 @@ bool DeviceTelemetryModule::sendTelemetry(NodeNum dest, bool phoneOnly)
     }
     return true;
 }
+
+#if SCREEN_HAS_OWN_QUEUE
+void DeviceTelemetryModule::sendTelemetryToScreen()
+{
+    meshtastic_Telemetry telemetry = getDeviceTelemetry();
+    meshtastic_MeshPacket *p = allocDataProtobuf(telemetry);
+    if (!p)
+        return;
+    p->to = NODENUM_BROADCAST;
+    p->from = nodeDB->getNodeNum();
+    p->decoded.want_response = false;
+    p->priority = meshtastic_MeshPacket_Priority_BACKGROUND;
+    nodeDB->updateTelemetry(nodeDB->getNodeNum(), telemetry, RX_SRC_LOCAL);
+    service->sendToScreen(p);
+}
+#endif
