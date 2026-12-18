@@ -1,8 +1,8 @@
 # Notice: what this fork is and where its code comes from
 
-This repository is a personal fork of the [Meshtastic firmware](https://github.com/meshtastic/firmware). Its branch `meshcore-coexist` adds the [MeshCore](https://github.com/meshcore-dev/MeshCore) companion firmware inside Meshtastic, so that a LilyGo T-Deck Plus serves both mesh networks from its one SX1262 radio. Everything it adds is compiled only into the PlatformIO environment `t-deck-tft-meshcore` (`-D MESHCORE_COEXIST=1`).
+This repository is a personal fork of the [Meshtastic firmware](https://github.com/meshtastic/firmware). Its branch `meshcore-coexist` adds the [MeshCore](https://github.com/meshcore-dev/MeshCore) companion firmware inside Meshtastic, so that one device serves both mesh networks from its one SX1262 radio: the LilyGo T-Deck Plus and, since December 2026, the Seeed Wio Tracker L2. Everything it adds is compiled only into the PlatformIO environments `t-deck-tft-meshcore` and `seeed_wio_tracker_L2-tft-meshcore` (`-D MESHCORE_COEXIST=1`).
 
-It is experimental, tested on one device, and not an official build of either project.
+It is experimental, tested on one device of each kind, and not an official build of either project.
 
 Meshtastic® is a registered trademark of Meshtastic LLC. This fork is not affiliated with or endorsed by the Meshtastic project. It is not affiliated with or endorsed by the MeshCore project either.
 

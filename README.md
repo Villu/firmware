@@ -1,5 +1,19 @@
 > [!NOTE]
-> This is a personal fork of the Meshtastic firmware. Its branch `meshcore-coexist` adds MeshCore beside Meshtastic on the LilyGo T-Deck Plus; [NOTICE.md](NOTICE.md) says what it is and where its code comes from. It is experimental, it is not an official Meshtastic build, and it is not affiliated with or endorsed by the Meshtastic project. Meshtastic® is a registered trademark of Meshtastic LLC.
+> This is a personal fork of the Meshtastic firmware. Its branch `meshcore-coexist` adds MeshCore beside Meshtastic on the LilyGo T-Deck Plus and the Seeed Wio Tracker L2; [NOTICE.md](NOTICE.md) says what it is and where its code comes from. It is experimental, it is not an official Meshtastic build, and it is not affiliated with or endorsed by the Meshtastic project. Meshtastic® is a registered trademark of Meshtastic LLC.
+
+### This fork: devices
+
+| Device | PlatformIO environment | Input | Maps from the SD card |
+| --- | --- | --- | --- |
+| LilyGo T-Deck Plus | `t-deck-tft-meshcore` | keyboard, touch, trackball as a mouse pointer | exFAT or FAT32 |
+| Seeed Wio Tracker L2 | `seeed_wio_tracker_L2-tft-meshcore` | touch only: a tap on a text field opens the on-screen keyboard | exFAT or FAT32 |
+
+Both run the same code: the radio sharing, the MeshCore companion (phone app over Bluetooth, or Wi-Fi on TCP 5000), the reworked screen, and the same factory defaults (region `EU_N_868`, preset NarrowFast, MeshCore EU/UK Narrow). Maps are `/maps/<style>/<style>.pmtiles` on the card; a file over 4 GB needs exFAT, and a card put in while the device runs is seen after a restart.
+
+On the Wio Tracker L2:
+
+- Power saving is off by default in this build (stock turns it on for this board): in light sleep nothing listens on the MeshCore channel.
+- Tested on one device at short range against a Meshtastic tracker: Meshtastic both ways, MeshCore sending, both phone-app links from a PC, maps. Not tested: receiving MeshCore, the phone apps themselves, long runs.
 
 ### This fork: which radio settings MeshCore and Meshtastic can share
 
