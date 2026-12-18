@@ -404,7 +404,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  #define LV_COLOR_HEX(C) {.blue = (C >> 0) & 0xff, .green = (C >> 8) & 0xff, .red = (C >> 16) & 0xff}
  
  #define VALID_TIME(T) (T > 1000000 && T < UINT32_MAX)
-@@ -111,8 +216,643 @@
+@@ -111,8 +216,645 @@
      node_pos1_idx,
      node_pos2_idx,
      node_tm1_idx,
@@ -996,7 +996,9 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
 +    case LogMessage::eNoResponse:
 +        return "no reply";
 +    case LogMessage::eFailed:
-+        return "failed";
++        // a channel message has no recipient to acknowledge it: all the sender can learn is whether it overheard some
++        // node pass it on. None did (after the retries); nodes that do not relay may still have received it
++        return toChannel ? "sent, no relay heard" : "failed";
 +    default:
 +        return "";
 +    }
@@ -1013,7 +1015,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
 +    if ((unsigned long)bubble->user_data == (unsigned long)status)
 +        return false;
 +    bubble->user_data = (void *)(unsigned long)status;
-+    const bool failed = status == LogMessage::eFailed, acked = status == LogMessage::eAcked;
++    const bool failed = status == LogMessage::eFailed && !toChannel, acked = status == LogMessage::eAcked;
 +    lv_obj_set_style_border_color(bubble, failed ? colorRed : acked ? colorBlueGreen : colorYellow,
 +                                  ((lv_style_selector_t)LV_PART_MAIN | (lv_style_selector_t)LV_STATE_DEFAULT));
 +    char meta[48];
@@ -1049,7 +1051,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  
  enum ScrollDirection {
      scrollDownLeft = 1,
-@@ -304,8 +1044,92 @@
+@@ -304,8 +1046,92 @@
      lv_textarea_set_text(objects.nodes_hl_name_area, highlight.node_name);
  
      // initialize own node panel
@@ -1143,7 +1145,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  
      // touch screen calibration data
      uint16_t *parameters = (uint16_t *)db.uiConfig.calibration_data.bytes;
-@@ -552,11 +1376,7 @@
+@@ -552,11 +1378,7 @@
          lv_label_set_text(objects.meshtastic_url, _("Rebooting ..."));
  
          if (ownNode) {
@@ -1156,7 +1158,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
              meshtastic_Config_BluetoothConfig &bluetooth = THIS->db.config.bluetooth;
              bluetooth.mode = meshtastic_Config_BluetoothConfig_PairingMode_FIXED_PIN;
              bluetooth.fixed_pin = random(100000, 999999);
-@@ -680,17 +1500,17 @@
+@@ -680,17 +1502,17 @@
      lv_obj_add_event_cb(objects.statistics_table, ui_event_statistics_table, LV_EVENT_DRAW_TASK_ADDED, NULL);
      lv_obj_add_flag(objects.statistics_table, LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS);
      // statistics table item size
@@ -1177,7 +1179,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      lv_table_set_column_width(objects.statistics_table, 0, 57);
      lv_table_set_column_width(objects.statistics_table, 1, width);
      lv_table_set_column_width(objects.statistics_table, 2, width);
-@@ -698,14 +1518,16 @@
+@@ -698,14 +1520,16 @@
      lv_table_set_column_width(objects.statistics_table, 4, width);
      lv_table_set_column_width(objects.statistics_table, 5, width);
      lv_table_set_column_width(objects.statistics_table, 6, width);
@@ -1196,7 +1198,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  
      // transform checkbox into radio button
      static lv_style_t style_radio;
-@@ -730,6 +1552,10 @@
+@@ -730,6 +1554,10 @@
          lv_label_set_text(obj, label);
      };
  
@@ -1207,7 +1209,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      char fw[128];
      snprintf(fw, sizeof(fw), ABOUT_FIRMWARE_TEXT, firmware_version);
      createLabel(objects.settings_about_panel, fw);
-@@ -815,7 +1641,7 @@
+@@ -815,7 +1643,7 @@
      lv_obj_add_event_cb(objects.home_location_button, this->ui_event_LocationButton, LV_EVENT_LONG_PRESSED, NULL);
      lv_obj_add_event_cb(objects.home_wlan_button, this->ui_event_WLANButton, LV_EVENT_LONG_PRESSED, NULL);
      lv_obj_add_event_cb(objects.home_mqtt_button, this->ui_event_MQTTButton, LV_EVENT_ALL, NULL);
@@ -1216,15 +1218,49 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      lv_obj_add_event_cb(objects.home_memory_button, this->ui_event_MemoryButton, LV_EVENT_CLICKED, NULL);
      lv_obj_add_event_cb(objects.home_qr_button, this->ui_event_QrButton, LV_EVENT_CLICKED, NULL);
      lv_obj_add_event_cb(objects.home_cancel_qr_button, this->ui_event_CancelQrButton, LV_EVENT_CLICKED, NULL);
-@@ -842,6 +1668,7 @@
+@@ -842,6 +1670,41 @@
  
      // keyboard
      lv_obj_add_event_cb(objects.keyboard, ui_event_Keyboard, LV_EVENT_CLICKED, this);
 +    lv_obj_add_event_cb(objects.keyboard, ui_event_Keyboard, LV_EVENT_CANCEL, this); // its keyboard / X key
++    // touch only (no keyboard attached): a tap on a text field brings up the on-screen keyboard for it
++    {
++        auto fieldTap = [](lv_event_t *e) {
++            if (THIS->inputdriver->hasKeyboardDevice())
++                return; // typing goes through the real keyboard
++            lv_obj_t *field = lv_event_get_target_obj(e);
++            if (field == objects.message_input_area) {
++                if (kbdSlideState == eKbdHidden) {
++                    lv_obj_remove_flag(objects.keyboard, LV_OBJ_FLAG_HIDDEN);
++                    THIS->showKeyboard(field);
++                }
++            } else if (lv_obj_has_flag(objects.keyboard, LV_OBJ_FLAG_HIDDEN) ||
++                       lv_keyboard_get_textarea(objects.keyboard) != field) {
++                THIS->showKeyboard(field);
++                lv_obj_remove_flag(objects.keyboard, LV_OBJ_FLAG_HIDDEN);
++            }
++        };
++        lv_obj_t *const fields[] = {objects.message_input_area,
++                                    objects.settings_user_short_textarea,
++                                    objects.settings_user_long_textarea,
++                                    objects.settings_modify_channel_name_textarea,
++                                    objects.settings_modify_channel_psk_textarea,
++                                    objects.nodes_filter_name_area,
++                                    objects.nodes_hl_name_area,
++                                    objects.settings_screen_lock_password_textarea,
++                                    objects.settings_wifi_ssid_textarea,
++                                    objects.settings_wifi_password_textarea,
++                                    objects.setup_user_short_textarea,
++                                    objects.setup_user_long_textarea,
++                                    objects.map_url_textarea};
++        for (lv_obj_t *field : fields)
++            if (field)
++                lv_obj_add_event_cb(field, fieldTap, LV_EVENT_CLICKED, nullptr);
++    }
      lv_obj_add_event_cb(objects.keyboard_button_0, ui_event_KeyboardButton, LV_EVENT_CLICKED, (void *)0);
      lv_obj_add_event_cb(objects.keyboard_button_1, ui_event_KeyboardButton, LV_EVENT_CLICKED, (void *)1);
      lv_obj_add_event_cb(objects.keyboard_button_2, ui_event_KeyboardButton, LV_EVENT_CLICKED, (void *)2);
-@@ -1123,7 +1950,11 @@
+@@ -1123,7 +1986,11 @@
  void TFTView_320x240::ui_event_NodeButton(lv_event_t *e)
  {
      static bool animRunning = false;
@@ -1237,7 +1273,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED && !animRunning) {
          uint32_t nodeNum = (unsigned long)e->user_data;
-@@ -1137,7 +1968,7 @@
+@@ -1137,7 +2004,7 @@
              int32_t height = lv_obj_get_height(currentPanel);
              lv_anim_init(&a);
              lv_anim_set_var(&a, currentPanel);
@@ -1246,7 +1282,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
              lv_anim_set_duration(&a, 200);
              lv_anim_set_exec_cb(&a, ui_anim_node_panel_cb);
              lv_anim_set_path_cb(&a, lv_anim_path_linear);
-@@ -1151,7 +1982,7 @@
+@@ -1151,7 +2018,7 @@
              int32_t height = lv_obj_get_height(panel);
              lv_anim_init(&a);
              lv_anim_set_var(&a, panel);
@@ -1255,7 +1291,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
              lv_anim_set_duration(&a, 200);
              lv_anim_set_exec_cb(&a, ui_anim_node_panel_cb);
              lv_anim_set_path_cb(&a, lv_anim_path_linear);
-@@ -1177,10 +2008,112 @@
+@@ -1177,10 +2044,112 @@
      } else if (event_code == LV_EVENT_LONG_PRESSED) {
          //  set color and text of clicked node
          uint32_t nodeNum = (unsigned long)e->user_data;
@@ -1370,7 +1406,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  }
  
  void TFTView_320x240::ui_event_GroupsButton(lv_event_t *e)
-@@ -1266,6 +2199,11 @@
+@@ -1266,6 +2235,11 @@
          }
          lv_obj_add_flag(objects.map_osd_panel, LV_OBJ_FLAG_HIDDEN);
      } else if (event_code == LV_EVENT_LONG_PRESSED && THIS->activeSettings == eNone) {
@@ -1382,7 +1418,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
          lv_obj_clear_flag(objects.map_osd_panel, LV_OBJ_FLAG_HIDDEN);
          ignoreClicked = true;
      }
-@@ -1454,10 +2392,14 @@
+@@ -1454,10 +2428,14 @@
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_LONG_PRESSED && THIS->db.config.has_lora) {
          // toggle lora tx on/off
@@ -1401,7 +1437,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      }
  }
  
-@@ -1537,19 +2479,24 @@
+@@ -1537,19 +2515,24 @@
          // Themes::recolorButton(objects.home_location_button, toggle);
      } else if (event_code == LV_EVENT_LONG_PRESSED && THIS->configComplete) {
          // toggle GPS not_present <-> enabled
@@ -1439,7 +1475,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      }
  }
  
-@@ -1570,13 +2517,16 @@
+@@ -1570,13 +2553,16 @@
              THIS->activeSettings = eWifi;
          } else {
              // toggle WLAN on/off
@@ -1463,7 +1499,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
          }
      }
  }
-@@ -1586,14 +2536,17 @@
+@@ -1586,14 +2572,17 @@
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_LONG_PRESSED && THIS->configComplete) {
          // toggle MQTT on/off
@@ -1489,7 +1525,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      }
  }
  
-@@ -1610,12 +2563,12 @@
+@@ -1610,12 +2599,12 @@
      } else if (event_code == LV_EVENT_LONG_PRESSED) {
          if (THIS->formatSD) {
              ignoreClicked = true;
@@ -1504,7 +1540,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
          }
      }
  }
-@@ -1637,11 +2590,33 @@
+@@ -1637,11 +2626,33 @@
  
  void TFTView_320x240::ui_event_QrButton(lv_event_t *e)
  {
@@ -1540,7 +1576,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      for (char &c : base64Https) {
          if (c == '+')
              c = '-';
-@@ -1650,9 +2625,34 @@
+@@ -1650,9 +2661,34 @@
          else if (c == '=')
              c = '\0';
      }
@@ -1577,7 +1613,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  }
  
  void TFTView_320x240::ui_event_CancelQrButton(lv_event_t *e)
-@@ -1660,6 +2660,11 @@
+@@ -1660,6 +2696,11 @@
      lv_obj_add_flag(objects.home_show_qr_panel, LV_OBJ_FLAG_HIDDEN);
      lv_obj_delete(THIS->qr);
      THIS->qr = nullptr;
@@ -1589,8 +1625,13 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  }
  
  void TFTView_320x240::ui_event_BlankScreenButton(lv_event_t *e)
-@@ -1678,6 +2683,11 @@
+@@ -1676,8 +2717,16 @@
+     lv_event_code_t event_code = lv_event_get_code(e);
+     if (event_code == LV_EVENT_CLICKED) {
          uint32_t keyBtnIdx = (unsigned long)e->user_data;
++        // the field the keyboard is up for now, if it is up
++        lv_obj_t *const before =
++            lv_obj_has_flag(objects.keyboard, LV_OBJ_FLAG_HIDDEN) ? nullptr : lv_keyboard_get_textarea(objects.keyboard);
          switch (keyBtnIdx) {
          case 0:
 +            if (lv_textarea_get_text(objects.message_input_area)[0]) {
@@ -1601,7 +1642,19 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
              if (kbdSlideState == eKbdHidden) {
                  lv_obj_remove_flag(objects.keyboard, LV_OBJ_FLAG_HIDDEN);
                  THIS->showKeyboard(objects.message_input_area);
-@@ -1748,6 +2758,19 @@
+@@ -1737,8 +2786,9 @@
+         default:
+             ILOG_ERROR("missing keyboard <-> textarea assignment");
+         }
+-        lv_obj_has_flag(objects.keyboard, LV_OBJ_FLAG_HIDDEN) ? lv_obj_remove_flag(objects.keyboard, LV_OBJ_FLAG_HIDDEN)
+-                                                              : lv_obj_add_flag(objects.keyboard, LV_OBJ_FLAG_HIDDEN);
++        // the button of the field being typed in closes the keyboard; another field's button moves the keyboard to it
++        // (it used to close it, and a second press was needed)
++        lv_obj_set_flag(objects.keyboard, LV_OBJ_FLAG_HIDDEN, before == lv_keyboard_get_textarea(objects.keyboard));
+     }
+ }
+ 
+@@ -1748,6 +2798,19 @@
  void TFTView_320x240::ui_event_Keyboard(lv_event_t *e)
  {
      lv_event_code_t event_code = lv_event_get_code(e);
@@ -1621,7 +1674,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      if (event_code == LV_EVENT_CLICKED) {
          lv_obj_t *kb = lv_event_get_target_obj(e);
          uint32_t btn_id = lv_keyboard_get_selected_button(kb);
-@@ -1759,8 +2782,7 @@
+@@ -1759,8 +2822,7 @@
              // lv_textarea_add_char(ta, CR_REPLACEMENT);
              break;
          }
@@ -1631,7 +1684,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
              break;
          }
          case 36: { // left
-@@ -1863,9 +2885,8 @@
+@@ -1863,9 +2925,8 @@
          lv_dropdown_set_selected(objects.settings_modem_preset_dropdown, THIS->preset2val(THIS->db.config.lora.modem_preset));
  
          char buf[60];
@@ -1643,7 +1696,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
          lv_label_set_text(objects.frequency_slot_label, buf);
  
          uint32_t numChannels = LoRaPresets::getNumChannels(THIS->db.config.lora.region, THIS->db.config.lora.modem_preset);
-@@ -2138,6 +3159,16 @@
+@@ -2138,6 +3199,16 @@
  {
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED && THIS->activeSettings == eNone) {
@@ -1660,7 +1713,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
          THIS->ui_set_active(objects.settings_button, objects.settings_about_panel, objects.top_about_panel);
      }
  }
-@@ -2165,11 +3196,7 @@
+@@ -2165,11 +3236,7 @@
              return;
          }
  
@@ -1673,7 +1726,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
          meshtastic_Config_BluetoothConfig &bluetooth = THIS->db.config.bluetooth;
          bluetooth.mode = meshtastic_Config_BluetoothConfig_PairingMode_FIXED_PIN;
          bluetooth.fixed_pin = random(100000, 999999);
-@@ -2648,6 +3675,7 @@
+@@ -2648,6 +3715,7 @@
              THIS->loadMap();
          }
          THIS->map->setScrolledPosition(lat * 1e-7, lon * 1e-7);
@@ -1681,7 +1734,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      }
  }
  
-@@ -2952,6 +3980,7 @@
+@@ -2952,6 +4020,7 @@
                  float lat = 1e-7 * (long)p->LV_OBJ_IDX(node_pos1_idx)->user_data;
                  float lon = 1e-7 * (long)p->LV_OBJ_IDX(node_pos2_idx)->user_data;
                  map->add(it.first, lat, lon, drawObjectCB);
@@ -1689,7 +1742,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
                  lv_obj_add_flag(it.second, LV_OBJ_FLAG_CLICKABLE);
                  lv_obj_add_event_cb(it.second, ui_event_mapNodeButton, LV_EVENT_CLICKED, (void *)it.first);
              }
-@@ -3047,7 +4076,9 @@
+@@ -3047,7 +4116,9 @@
  
  void TFTView_320x240::updateLocationMap(uint32_t num)
  {
@@ -1700,7 +1753,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  }
  
  /**
-@@ -3091,6 +4122,11 @@
+@@ -3091,6 +4162,11 @@
  
          lv_obj_t *p = nodes[nodeNum];
          lv_label_set_text_fmt(lbl, "%s", lv_label_get_text(p->LV_OBJ_IDX(node_lbs_idx)));
@@ -1712,7 +1765,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  
          // position label callback
          lv_obj_add_flag(p->LV_OBJ_IDX(node_pos1_idx), LV_OBJ_FLAG_CLICKABLE);
-@@ -3173,33 +4209,195 @@
+@@ -3173,33 +4249,195 @@
  
  void TFTView_320x240::ui_event_mesh_detector(lv_event_t *e)
  {
@@ -1927,7 +1980,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  }
  
  void TFTView_320x240::ui_event_signal_scanner(lv_event_t *e)
-@@ -3209,10 +4407,20 @@
+@@ -3209,10 +4447,20 @@
                             false, objects.signal_scanner_node_image);
          const char *lbs = lv_label_get_text(currentPanel->LV_OBJ_IDX(node_lbs_idx));
          lv_label_set_text(objects.signal_scanner_node_button_label, lbs);
@@ -1949,7 +2002,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      }
      lv_label_set_text(objects.signal_scanner_start_label, _("Start"));
      THIS->ui_set_active(objects.settings_button, objects.signal_scanner_panel, objects.top_signal_scanner_panel);
-@@ -3244,10 +4452,13 @@
+@@ -3244,10 +4492,13 @@
                  spinnerButton = nullptr;
                  THIS->scans = 0;
              } else {
@@ -1963,7 +2016,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
              lv_obj_t *obj = lv_spinner_create(objects.signal_scanner_panel);
              spinnerButton = obj;
              spinnerButton->user_data = (void *)objects.signal_scanner_panel;
-@@ -3258,7 +4469,9 @@
+@@ -3258,7 +4509,9 @@
                                     ((lv_style_selector_t)LV_PART_MAIN | (lv_style_selector_t)LV_STATE_DEFAULT));
              add_style_spinner_style(obj);
              lv_label_set_text(objects.signal_scanner_start_label, "30s");
@@ -1973,7 +2026,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
          }
      }
  }
-@@ -3396,6 +4609,7 @@
+@@ -3396,6 +4649,7 @@
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED) {
          THIS->ui_set_active(objects.settings_button, objects.tools_statistics_panel, objects.top_statistics_panel);
@@ -1981,7 +2034,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      } else if (event_code == LV_EVENT_LONG_PRESSED) {
          // clear statistics table
          THIS->updateStatistics(meshtastic_MeshPacket{.from = 0});
-@@ -3416,56 +4630,54 @@
+@@ -3416,56 +4670,54 @@
  
  void TFTView_320x240::packetDetected(const meshtastic_MeshPacket &p)
  {
@@ -2082,7 +2135,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  
      // ignore admin packages initiated by us
      if (p.from == ownNode && p.decoded.portnum == meshtastic_PortNum_ADMIN_APP)
-@@ -3474,11 +4686,9 @@
+@@ -3474,11 +4726,9 @@
      // get actual time
      char timebuf[16];
      time_t curr_time;
@@ -2097,7 +2150,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      tm *curr_tm = localtime(&curr_time);
      if (VALID_TIME(curr_time)) {
          strftime(timebuf, 16, "%T", curr_tm);
-@@ -3488,7 +4698,10 @@
+@@ -3488,7 +4738,10 @@
  
      // get node name from
      char from[5];
@@ -2109,7 +2162,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      int pos = 0;
      while (pos < 4 && userShort[pos] != 0) {
          from[pos] = userShort[pos];
-@@ -3498,11 +4711,10 @@
+@@ -3498,11 +4751,10 @@
  
      char buf[256];
      if (p.to == 0xffffffff)
@@ -2124,7 +2177,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  
      if (p.decoded.portnum == meshtastic_PortNum_TELEMETRY_APP) {
          meshtastic_Telemetry telemetry;
-@@ -3558,6 +4770,21 @@
+@@ -3558,6 +4810,21 @@
          }
      }
  
@@ -2146,7 +2199,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      if (packetCounter >= PACKET_LOGS_MAX) {
          // delete oldest entry
          lv_obj_del(objects.tools_packet_log_panel->spec_attr->children[0]);
-@@ -3578,6 +4805,7 @@
+@@ -3578,6 +4845,7 @@
                                  ((lv_style_selector_t)LV_PART_MAIN | (lv_style_selector_t)LV_STATE_DEFAULT));
      lv_obj_set_style_bg_opa(pLabel, 255, ((lv_style_selector_t)LV_PART_MAIN | (lv_style_selector_t)LV_STATE_DEFAULT));
      lv_label_set_text(pLabel, buf);
@@ -2154,7 +2207,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  
      // auto-scroll if last item is visible
      if (lv_obj_get_scroll_bottom(objects.tools_packet_log_panel) < 20)
-@@ -3622,7 +4850,7 @@
+@@ -3622,7 +4890,7 @@
          // clear table
          stats.clear();
          for (int i = 1; i < statisticTableRows; i++) {
@@ -2163,7 +2216,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
                  lv_table_set_cell_value(objects.statistics_table, i, j, "");
              }
          }
-@@ -3687,13 +4915,13 @@
+@@ -3687,13 +4955,13 @@
  
      stats.sort();
  
@@ -2182,7 +2235,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
              buf[0] = '\0';
              auto it = nodes.find(it2.id); // node may have been removed from nodes, so check if still there
              if (it != nodes.end() && it->second) {
-@@ -3716,17 +4944,13 @@
+@@ -3716,17 +4984,13 @@
              lv_table_set_cell_value(objects.statistics_table, row, 3, buf);
              sprintf(buf, "%d", it2.trc);
              lv_table_set_cell_value(objects.statistics_table, row, 4, buf);
@@ -2205,7 +2258,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
          }
          row++;
          if (row >= statisticTableRows) // fill rows till bottom of 320x240 display
-@@ -3774,13 +4998,30 @@
+@@ -3774,13 +5038,30 @@
      time(&lastHeard);
  
      if (rssi != 0 || snr != 0.0) {
@@ -2240,7 +2293,27 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
          if (pct > 80) {
              lv_obj_set_style_bg_image_src(objects.home_signal_button, &img_home_signal_button_image,
                                            ((lv_style_selector_t)LV_PART_MAIN | (lv_style_selector_t)LV_STATE_DEFAULT));
-@@ -4863,10 +6104,9 @@
+@@ -4286,6 +5567,9 @@
+ {
+     lv_event_code_t event_code = lv_event_get_code(e);
+     if (event_code == LV_EVENT_CLICKED) {
++        // a keyboard left open for one of the dialog's fields goes with the dialog
++        if (lv_keyboard_get_textarea(objects.keyboard) != objects.message_input_area)
++            lv_obj_add_flag(objects.keyboard, LV_OBJ_FLAG_HIDDEN);
+         switch (THIS->activeSettings) {
+         case eSetup: {
+             meshtastic_Config_LoRaConfig &lora = THIS->db.config.lora;
+@@ -4723,6 +6007,9 @@
+ {
+     lv_event_code_t event_code = lv_event_get_code(e);
+     if (event_code == LV_EVENT_CLICKED) {
++        // a keyboard left open for one of the dialog's fields goes with the dialog
++        if (lv_keyboard_get_textarea(objects.keyboard) != objects.message_input_area)
++            lv_obj_add_flag(objects.keyboard, LV_OBJ_FLAG_HIDDEN);
+         switch (THIS->activeSettings) {
+         case TFTView_320x240::eSetup: {
+             THIS->ui_set_active(objects.home_button, objects.home_panel, objects.top_panel);
+@@ -4863,10 +6150,9 @@
      lv_obj_t *slider = lv_event_get_target_obj(e);
      char buf[40];
      uint32_t channel = (uint32_t)lv_slider_get_value(slider);
@@ -2254,7 +2327,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      lv_label_set_text(objects.frequency_slot_label, buf);
  }
  
-@@ -4889,8 +6129,7 @@
+@@ -4889,8 +6175,7 @@
      lv_slider_set_value(objects.frequency_slot_slider, channel, LV_ANIM_ON);
  
      char buf[40];
@@ -2264,7 +2337,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      lv_label_set_text(objects.frequency_slot_label, buf);
  }
  
-@@ -4964,8 +6203,19 @@
+@@ -4964,8 +6249,19 @@
          if (msg[i] == CR_REPLACEMENT)
              msg[i] = '\n';
  
@@ -2286,7 +2359,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  }
  
  /**
-@@ -4989,22 +6239,30 @@
+@@ -4989,22 +6285,30 @@
      lv_obj_set_style_pad_bottom(hiddenPanel, 0, ((lv_style_selector_t)LV_PART_MAIN | (lv_style_selector_t)LV_STATE_DEFAULT));
      hiddenPanel->user_data = (void *)requestId;
  
@@ -2324,7 +2397,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  
      lv_obj_scroll_to_view(hiddenPanel, LV_ANIM_ON);
      lv_obj_move_foreground(objects.message_input_area);
-@@ -5161,7 +6419,8 @@
+@@ -5161,7 +6465,8 @@
  
      // TODO: devices without actual time will report all nodes as lastseen = now
      if (lastHeard) {
@@ -2334,7 +2407,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  
          char buf[20];
          bool isOnline = lastHeardToString(lastHeard, buf);
-@@ -5170,7 +6429,7 @@
+@@ -5170,7 +6475,7 @@
              nodesOnline++;
          }
      } else {
@@ -2343,7 +2416,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      }
  
      lv_obj_set_style_text_align(ui_lastHeardLabel, LV_TEXT_ALIGN_RIGHT,
-@@ -5225,6 +6484,46 @@
+@@ -5225,6 +6530,46 @@
      lv_obj_set_style_text_align(ui_Telemetry2Label, LV_TEXT_ALIGN_RIGHT,
                                  ((lv_style_selector_t)LV_PART_MAIN | (lv_style_selector_t)LV_STATE_DEFAULT));
  
@@ -2390,7 +2463,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      // optimisation: hide all 6ix extended labels by default; enable only when set
      // lv_obj_add_flag(ui_lastHeardLabel, LV_OBJ_FLAG_HIDDEN); // lastHeard
      lv_obj_add_flag(ui_BatteryLabel, LV_OBJ_FLAG_HIDDEN); // Autohide battery
-@@ -5235,6 +6534,8 @@
+@@ -5235,6 +6580,8 @@
      lv_obj_add_flag(ui_Telemetry2Label, LV_OBJ_FLAG_HIDDEN);
  
      lv_obj_add_event_cb(nodeButton, ui_event_NodeButton, LV_EVENT_ALL, (void *)nodeNum);
@@ -2399,7 +2472,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  
      // move node into new position within nodePanel
      if (lastHeard) {
-@@ -5322,6 +6623,10 @@
+@@ -5322,6 +6669,10 @@
          }
          lv_label_set_text(it->second->LV_OBJ_IDX(node_lbl_idx), cfg.long_name);
          it->second->LV_OBJ_IDX(node_lbl_idx)->user_data = (void *)nodeNum;
@@ -2410,7 +2483,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
          lv_label_set_text(it->second->LV_OBJ_IDX(node_lbs_idx), cfg.short_name);
          char *userData = (char *)&(it->second->LV_OBJ_IDX(node_lbs_idx)->user_data);
          userData[0] = cfg.short_name[0];
-@@ -5365,6 +6670,10 @@
+@@ -5365,6 +6716,10 @@
  
  void TFTView_320x240::updatePosition(uint32_t nodeNum, int32_t lat, int32_t lon, int32_t alt, uint32_t sats, uint32_t precision)
  {
@@ -2421,7 +2494,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      int32_t altU = abs(alt) < 10000 ? alt : 0;
      char units[3] = {};
      if (db.config.display.units == meshtastic_Config_DisplayConfig_DisplayUnits_METRIC) {
-@@ -5390,12 +6699,19 @@
+@@ -5390,12 +6745,19 @@
          lonSeconds %= 60;
          char lonLetter = (lon > 0) ? 'E' : 'W';
  
@@ -2447,7 +2520,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  
          lv_label_set_text(objects.home_location_label, buf);
  
-@@ -5435,13 +6751,20 @@
+@@ -5435,13 +6797,20 @@
          lv_label_set_text(panel->LV_OBJ_IDX(node_pos1_idx), buf);
          if (sats)
              sprintf(buf, "%d%s MSL  %u sats", altU, units, sats);
@@ -2469,7 +2542,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      }
  
      applyNodesFilter(nodeNum);
-@@ -5450,8 +6773,9 @@
+@@ -5450,8 +6819,9 @@
  void TFTView_320x240::updateDistance(uint32_t nodeNum, int32_t lat, int32_t lon)
  {
      // if we know our position then calculate (simple) distance to other node in km
@@ -2481,7 +2554,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      float dist = sqrt(dx * dx + dy * dy);
  
      // add distance to user short field
-@@ -5461,23 +6785,28 @@
+@@ -5461,23 +6831,28 @@
      buf[1] = userData[1];
      buf[2] = userData[2];
      buf[3] = userData[3];
@@ -2519,7 +2592,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  }
  
  /**
-@@ -5550,15 +6879,29 @@
+@@ -5550,15 +6925,29 @@
              }
          }
  
@@ -2550,7 +2623,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      }
  }
  
-@@ -5566,30 +6909,69 @@
+@@ -5566,30 +6955,69 @@
  {
      auto it = nodes.find(nodeNum);
      if (it != nodes.end()) {
@@ -2639,7 +2712,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
          }
          applyNodesFilter(nodeNum);
      }
-@@ -5627,9 +7009,11 @@
+@@ -5627,9 +7055,11 @@
          if (it != nodes.end()) {
              char buf[32];
              if (rssi == 0 && snr == 0.0) {
@@ -2653,7 +2726,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
              }
              lv_label_set_text(it->second->LV_OBJ_IDX(node_sig_idx), buf);
              it->second->LV_OBJ_IDX(node_sig_idx)->user_data = 0;
-@@ -5644,7 +7028,10 @@
+@@ -5644,7 +7074,10 @@
          auto it = nodes.find(nodeNum);
          if (it != nodes.end()) {
              char buf[32];
@@ -2665,7 +2738,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
              lv_label_set_text(it->second->LV_OBJ_IDX(node_sig_idx), buf);
              it->second->LV_OBJ_IDX(node_sig_idx)->user_data = (void *)(unsigned long)hopsAway;
              lv_obj_remove_flag(it->second->LV_OBJ_IDX(node_sig_idx), LV_OBJ_FLAG_HIDDEN);
-@@ -5753,6 +7140,186 @@
+@@ -5753,6 +7186,186 @@
          lv_obj_add_flag(objects.home_ethernet_label, LV_OBJ_FLAG_HIDDEN);
          lv_obj_add_flag(objects.home_ethernet_button, LV_OBJ_FLAG_HIDDEN);
      }
@@ -2852,7 +2925,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  }
  
  // ResponseHandler callbacks
-@@ -5776,9 +7343,16 @@
+@@ -5776,9 +7389,16 @@
  /**
   * handle response from routing
   */
@@ -2870,7 +2943,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      ResponseHandler::Request req{};
      bool ack = false;
      if (from == ownNode) {
-@@ -5852,6 +7426,30 @@
+@@ -5852,6 +7472,30 @@
  /**
   * Signal scanner
   */
@@ -2901,7 +2974,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  void TFTView_320x240::scanSignal(uint32_t scanNo)
  {
      if (scans == 1 && spinnerButton) {
-@@ -5862,17 +7460,44 @@
+@@ -5862,17 +7506,44 @@
          uint32_t to = currentNode;
          uint8_t ch = (uint8_t)(unsigned long)currentPanel->user_data;
          requestId = requests.addRequest(to, ResponseHandler::PositionRequest, (void *)to);
@@ -2948,7 +3021,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
              char buf[20];
              sprintf(buf, "SNR\n%.1f", rx_snr);
              lv_label_set_text(objects.signal_scanner_snr_label, buf);
-@@ -6231,8 +7856,40 @@
+@@ -6231,8 +7902,40 @@
      return hide; // TODO || filter.active;
  }
  
@@ -2989,7 +3062,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      lv_label_set_text(objects.alert_label, alert);
      if (show)
          lv_obj_clear_flag(objects.alert_panel, LV_OBJ_FLAG_HIDDEN);
-@@ -6273,6 +7930,15 @@
+@@ -6273,6 +7976,15 @@
                                            : ack ? colorBlueGreen
                                                  : colorYellow,
                                            ((lv_style_selector_t)LV_PART_MAIN | (lv_style_selector_t)LV_STATE_DEFAULT));
@@ -3005,7 +3078,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  
              // store message
              break;
-@@ -6295,7 +7961,62 @@
+@@ -6295,7 +8007,62 @@
          writePacketLog(p);
      }
      if (p.from != ownNode) {
@@ -3068,7 +3141,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      }
      updateStatistics(p);
  }
-@@ -6408,6 +8129,7 @@
+@@ -6408,6 +8175,7 @@
      if (ch.role != meshtastic_Channel_Role_DISABLED) {
          setChannelName(ch);
  
@@ -3076,7 +3149,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
          lv_obj_set_width(btn[ch.index], lv_pct(80));
          lv_obj_set_style_pad_left(btn[ch.index], 8, ((lv_style_selector_t)LV_PART_MAIN | (lv_style_selector_t)LV_STATE_DEFAULT));
  
-@@ -6458,6 +8180,7 @@
+@@ -6458,6 +8226,7 @@
          lv_snprintf(buf, sizeof(buf), "%d", ch.index);
          lv_label_set_text(channel[ch.index], buf);
          lv_obj_set_width(btn[ch.index], lv_pct(30));
@@ -3084,7 +3157,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  
          if (lv_obj_get_child_cnt(btn[ch.index]) == 2) {
              lv_obj_delete(lv_obj_get_child(btn[ch.index], 1));
-@@ -6519,6 +8242,8 @@
+@@ -6519,6 +8288,8 @@
  {
      db.config.network = cfg;
      db.config.has_network = true;
@@ -3093,7 +3166,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  
      char buf[40];
      lv_snprintf(buf, sizeof(buf), _("WiFi: %s"), cfg.wifi_ssid[0] ? cfg.wifi_ssid : _("<not set>"));
-@@ -6585,7 +8310,15 @@
+@@ -6585,7 +8356,15 @@
          strcpy(loraFreq, _("region unset"));
      } else if (cfg.use_preset) {
          float frequency = LoRaPresets::getRadioFreq(cfg.region, cfg.modem_preset, cfg.channel_num) + cfg.frequency_offset;
@@ -3110,7 +3183,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
          lv_obj_remove_state(objects.basic_settings_modem_preset_button, LV_STATE_DISABLED);
      } else {
          float frequency = cfg.override_frequency + cfg.frequency_offset;
-@@ -6821,23 +8554,27 @@
+@@ -6821,23 +8600,27 @@
  uint32_t TFTView_320x240::timestamp(char *buf, uint32_t datetime, bool update)
  {
      time_t local = datetime;
@@ -3149,7 +3222,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  }
  
  /**
-@@ -6860,6 +8597,8 @@
+@@ -6860,6 +8643,8 @@
  {
      db.config.bluetooth = cfg;
      db.config.has_bluetooth = true;
@@ -3158,7 +3231,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  
      if (ownNode == 0) {
          ownNode = id;
-@@ -6991,9 +8730,9 @@
+@@ -6991,9 +8776,9 @@
      lv_obj_set_scroll_dir(container, LV_DIR_VER);
      lv_obj_set_style_pad_left(container, 6, ((lv_style_selector_t)LV_PART_MAIN | (lv_style_selector_t)LV_STATE_DEFAULT));
      lv_obj_set_style_pad_right(container, 6, ((lv_style_selector_t)LV_PART_MAIN | (lv_style_selector_t)LV_STATE_DEFAULT));
@@ -3170,7 +3243,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      lv_obj_set_style_pad_column(container, 0, ((lv_style_selector_t)LV_PART_MAIN | (lv_style_selector_t)LV_STATE_DEFAULT));
  
      // store new message container
-@@ -7023,8 +8762,60 @@
+@@ -7023,8 +8808,60 @@
  void TFTView_320x240::newMessage(uint32_t from, uint32_t to, uint8_t ch, const char *msg, uint32_t &msgTime, bool restore)
  {
      ILOG_DEBUG("newMessage: from:0x%08x, to:0x%08x, ch:%d, time:%d", from, to, ch, msgTime);
@@ -3232,7 +3305,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      lv_obj_t *container = nullptr;
      if (to == UINT32_MAX) { // message for group, prepend short name to msg
          if (nodes.find(from) == nodes.end()) {
-@@ -7038,6 +8829,7 @@
+@@ -7038,6 +8875,7 @@
              }
          }
          buf[pos++] = ' ';
@@ -3240,7 +3313,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
          container = channelGroup[ch];
      } else { // message for us
          container = messages[from];
-@@ -7049,10 +8841,25 @@
+@@ -7049,10 +8887,25 @@
      }
  
      pos += timestamp(&buf[pos], msgTime, !restore);
@@ -3268,7 +3341,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  
      if (!restore) {
          // display msg popup if not already viewing the messages
-@@ -7081,7 +8888,7 @@
+@@ -7081,7 +8934,7 @@
   * @param ch
   * @param msg
   */
@@ -3277,7 +3350,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  {
      lv_obj_t *hiddenPanel = lv_obj_create(container);
      lv_obj_set_width(hiddenPanel, lv_pct(100));
-@@ -7105,6 +8912,8 @@
+@@ -7105,6 +8958,8 @@
      add_style_new_message_style(msgLabel);
      lv_obj_add_flag(msgLabel, LV_OBJ_FLAG_CLICK_FOCUSABLE);
      lv_obj_add_event_cb(msgLabel, ui_event_chatNodeButton, LV_EVENT_CLICKED, (void *)nodeNum);
@@ -3286,7 +3359,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  
      if (state == MeshtasticView::eRunning) {
          lv_obj_scroll_to_view(hiddenPanel, LV_ANIM_ON);
-@@ -7120,6 +8929,29 @@
+@@ -7120,6 +8975,29 @@
      //((uint8_t *)msg.bytes)[msg._size] = 0;
      // ILOG_DEBUG("restoring msg from:0x%08x, to:0x%08x, ch:%d, time:%d, status:%d, trash:%d, size:%d, '%s'", msg.from, msg.to,
      //           msg.ch, msg.time, (int)msg.status, msg.trashFlag, msg._size, msg.bytes);
@@ -3316,7 +3389,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  
      if (msg.from == ownNode) {
          lv_obj_t *container = nullptr;
-@@ -7149,6 +8981,11 @@
+@@ -7149,6 +9027,11 @@
              if (container != activeMsgContainer)
                  lv_obj_add_flag(container, LV_OBJ_FLAG_HIDDEN);
              addMessage(container, msg.time, 0, (char *)msg.bytes, msg.status);
@@ -3328,7 +3401,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
          }
      } else if (nodes.find(msg.from) != nodes.end()) {
          if (msg.trashFlag && chats.find(msg.from) != chats.end()) {
-@@ -7161,22 +8998,25 @@
+@@ -7161,22 +9044,25 @@
          }
      } else {
          int pos = 0;
@@ -3361,7 +3434,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      }
  }
  
-@@ -7200,7 +9040,7 @@
+@@ -7200,7 +9086,7 @@
      // ChatsButton
      lv_obj_t *chatBtn = lv_btn_create(parent_obj);
      lv_obj_set_pos(chatBtn, 0, 0);
@@ -3370,7 +3443,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      lv_obj_add_flag(chatBtn, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
      lv_obj_clear_flag(chatBtn, LV_OBJ_FLAG_SCROLLABLE);
      add_style_home_button_style(chatBtn);
-@@ -7243,8 +9083,10 @@
+@@ -7243,8 +9129,10 @@
              lv_obj_set_size(obj, LV_PCT(100), LV_SIZE_CONTENT);
              lv_label_set_long_mode(obj, LV_LABEL_LONG_DOT);
              lv_label_set_text(obj, buf);
@@ -3382,7 +3455,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
              lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_LEFT,
                                          ((lv_style_selector_t)LV_PART_MAIN | (lv_style_selector_t)LV_STATE_DEFAULT));
          }
-@@ -7275,6 +9117,32 @@
+@@ -7275,6 +9163,32 @@
          }
      }
  
@@ -3415,7 +3488,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      chats[index] = chatBtn;
      updateActiveChats();
      if (index > c_max_channels) {
-@@ -7294,6 +9162,7 @@
+@@ -7294,6 +9208,7 @@
          // mark chat in color
          lv_obj_set_style_border_color(it->second, colorOrange,
                                        ((lv_style_selector_t)LV_PART_MAIN | (lv_style_selector_t)LV_STATE_DEFAULT));
@@ -3423,7 +3496,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      }
  }
  
-@@ -7366,6 +9235,11 @@
+@@ -7366,6 +9281,11 @@
          return;
      }
  
@@ -3435,7 +3508,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      lv_obj_add_flag(activeMsgContainer, LV_OBJ_FLAG_HIDDEN);
      activeMsgContainer = channelGroup[ch];
      if (!activeMsgContainer) {
-@@ -7385,6 +9259,11 @@
+@@ -7385,6 +9305,11 @@
   */
  void TFTView_320x240::showMessages(uint32_t nodeNum)
  {
@@ -3447,7 +3520,17 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      lv_obj_add_flag(activeMsgContainer, LV_OBJ_FLAG_HIDDEN);
      activeMsgContainer = messages[nodeNum];
      if (!activeMsgContainer) {
-@@ -7531,8 +9410,8 @@
+@@ -7472,7 +9397,9 @@
+             lv_obj_set_pos(objects.keyboard, 0, text_coords.y2 + 3);
+         }
+     }
++    lv_keyboard_set_mode(objects.keyboard, LV_KEYBOARD_MODE_TEXT_LOWER); // not the layout it was left in last time
+     lv_keyboard_set_textarea(objects.keyboard, textArea);
++    lv_obj_move_foreground(objects.keyboard); // above the top bar's indicators and battery, which hid its upper right keys
+ }
+ 
+ void TFTView_320x240::hideKeyboard(lv_obj_t *panel)
+@@ -7531,8 +9458,8 @@
  
  lv_obj_t *TFTView_320x240::showQrCode(lv_obj_t *parent, const char *data)
  {
@@ -3458,7 +3541,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      qr = lv_qrcode_create(parent);
      int32_t size = std::min<int32_t>(lv_obj_get_width(parent), lv_obj_get_height(parent)) - 8;
      lv_qrcode_set_size(qr, size);
-@@ -7540,8 +9419,8 @@
+@@ -7540,8 +9467,8 @@
      lv_qrcode_set_light_color(qr, bg_color);
      lv_qrcode_update(qr, data, strlen(data));
      lv_obj_center(qr);
@@ -3469,7 +3552,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      return qr;
  }
  
-@@ -7708,12 +9587,35 @@
+@@ -7708,12 +9635,35 @@
  
  void TFTView_320x240::updateNodesStatus(void)
  {
@@ -3509,7 +3592,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
      lv_label_set_text(objects.top_nodes_online_label, buf);
  }
  
-@@ -7817,6 +9719,7 @@
+@@ -7817,6 +9767,7 @@
                                      ((lv_style_selector_t)LV_PART_MAIN | (lv_style_selector_t)LV_STATE_DEFAULT));
      }
      lv_label_set_text(objects.home_mail_label, buf);
@@ -3517,7 +3600,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  }
  
  /**
-@@ -8083,7 +9986,8 @@
+@@ -8083,7 +10034,8 @@
  #ifdef ARDUINO_ARCH_ESP32
          freeHeap = ESP.getFreeHeap();
          freeHeap_pct = 100 * freeHeap / ESP.getHeapSize();
@@ -3527,7 +3610,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
  #elif defined(ARCH_PORTDUINO)
          static uint32_t totalMem = LinuxHelper::getTotalMem();
          if (totalMem != 0) {
-@@ -8100,13 +10004,43 @@
+@@ -8100,13 +10052,43 @@
  
  void TFTView_320x240::task_handler(void)
  {
@@ -3572,7 +3655,7 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
              if (map) {
                  updateLocationMap(THIS->map->getObjectsOnMap());
              }
-@@ -8139,17 +10073,18 @@
+@@ -8139,17 +10121,18 @@
                  lastrun10 = curtime;
                  updateFreeMem();
  
@@ -3676,3 +3759,20 @@ diff --git a/source/input/I2CKeyboardInputDriver.cpp b/source/input/I2CKeyboardI
      }
      data->key = (uint32_t)keyValue;
  }
+diff --git a/source/input/I2CKeyboardScanner.cpp b/source/input/I2CKeyboardScanner.cpp
+--- a/source/input/I2CKeyboardScanner.cpp
++++ b/source/input/I2CKeyboardScanner.cpp
+@@ -61,7 +61,13 @@
+ {
+     I2CKeyboardInputDriver *driver = nullptr;
+ #ifndef ARCH_PORTDUINO
++#ifdef SCAN_SKIP_TCA8418
++    // a board where something else answers at 0x34 and passes for a TCA8418 (the Wio Tracker L2): with it taken for a
++    // keyboard the UI behaves as if one were attached, and a touch-only device gets no help from the on-screen one
++    uint8_t i2cKeyboards_bus0[] = {SCAN_CARDKB_ADDR, SCAN_BBQ10_KB_ADDR, SCAN_MPR121_KB_ADDR};
++#else
+     uint8_t i2cKeyboards_bus0[] = {SCAN_TCA8418_KB_ADDR, SCAN_CARDKB_ADDR, SCAN_BBQ10_KB_ADDR, SCAN_MPR121_KB_ADDR};
++#endif
+ #if WIRE_INTERFACES_COUNT >= 2
+     uint8_t i2cKeyboards_bus1[] = {SCAN_CARDKB_ADDR, SCAN_TM9_KB_ADDR};
+ #endif

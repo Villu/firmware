@@ -1478,7 +1478,10 @@ void NodeDB::initConfigIntervals()
     config.display.screen_on_secs = default_screen_on_secs;
 
 #if defined(USE_POWERSAVE)
+#if !MESHCORE_COEXIST
+    // (not beside MeshCore: in light sleep nothing looks at the MeshCore channel, and only a Meshtastic frame wakes)
     config.power.is_power_saving = true;
+#endif
     config.display.screen_on_secs = 30;
     config.power.wait_bluetooth_secs = 30;
 #endif

@@ -322,7 +322,17 @@ class Host : public meshcore_host::Platform, public meshcore_host::Events
         perhapsSetRTC(RTCQualityFromNet, &tv);
     }
     uint16_t battMilliVolts() override { return powerStatus ? (uint16_t)powerStatus->getBatteryVoltageMv() : 0; }
-    const char *boardName() override { return "LilyGo T-Deck (Meshtastic + MeshCore)"; }
+    // what the MeshCore app shows as the device
+    const char *boardName() override
+    {
+#if defined(SEEED_WIO_TRACKER_L2)
+        return "Wio Tracker L2 (Meshtastic + MeshCore)"; // the app link carries 39 characters
+#elif defined(T_DECK)
+        return "LilyGo T-Deck (Meshtastic + MeshCore)";
+#else
+        return "Meshtastic + MeshCore";
+#endif
+    }
     void reboot() override { rebootAtMsec = millis() + 2000; }
     bool getPosition(double &lat, double &lon) override
     {
