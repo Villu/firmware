@@ -505,6 +505,13 @@ template <typename T> bool SX126xInterface<T>::sideCatchFrame(const SideChannelC
             if (len > 0 && len <= sizeof(frame.data))
                 state = lora.readData(frame.data, len); // checks the CRC flag and clears the flags
             if (state == RADIOLIB_ERR_NONE) {
+                // A header that says "no CRC" means the payload was never checked (MeshCore always sends one)
+                bool hadCrc = true;
+                lora.getLoRaRxHeaderInfo(NULL, &hadCrc);
+                if (!hadCrc)
+                    state = RADIOLIB_ERR_LORA_HEADER_DAMAGED;
+            }
+            if (state == RADIOLIB_ERR_NONE) {
                 frame.len = (uint16_t)len;
                 frame.snr = lora.getSNR();
                 frame.rssi = (int16_t)lround(lora.getRSSI());
